@@ -2,6 +2,7 @@ package resolve
 
 import (
 	"net/netip"
+	"runtime"
 	"slices"
 	"testing"
 )
@@ -24,8 +25,12 @@ func TestUsableServers(t *testing.T) {
 func TestSystemServers(t *testing.T) {
 	servers, err := systemServers()
 	if err != nil {
+		if runtime.GOOS == "windows" {
+			t.Fatal(err) // every Windows machine has network adapters to ask
+		}
 		t.Skipf("no system DNS configuration here: %v", err)
 	}
+	t.Logf("system DNS servers: %v", servers)
 	if len(servers) == 0 {
 		t.Error("no error but no servers")
 	}
