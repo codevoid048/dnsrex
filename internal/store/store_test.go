@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -50,6 +51,9 @@ func open(t *testing.T) (*Store, string) {
 }
 
 func TestOpenIsPrivate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no Unix permission bits")
+	}
 	_, path := open(t)
 	st, _ := os.Stat(path)
 	dir, _ := os.Stat(filepath.Dir(path))
@@ -240,5 +244,25 @@ func TestSaveWhileScanning(t *testing.T) {
 	s.db.QueryRow(`SELECT COUNT(*) FROM hosts WHERE scan_id = ?`, id).Scan(&rows)
 	if rows != 1 {
 		t.Errorf("host rows = %d, old rows must be replaced", rows)
+	}
+}
+
+func TestDefaultPath(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dir)
+	if p, err := DefaultPath(); err != nil || p != filepath.Join(dir, "dnsrex", "history.db") {
+		t.Errorf("with XDG_DATA_HOME: %q %v", p, err)
+	}
+	t.Setenv("XDG_DATA_HOME", "")
+	p, err := DefaultPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(".local", "share", "dnsrex", "history.db")
+	if runtime.GOOS == "windows" {
+		want = filepath.Join(os.Getenv("LocalAppData"), "dnsrex", "history.db")
+	}
+	if !strings.HasSuffix(p, want) {
+		t.Errorf("default path %q, want it to end in %q", p, want)
 	}
 }

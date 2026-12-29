@@ -532,7 +532,7 @@ func (m *Model) sourcesView() string {
 	notes := []string{
 		"NAMES counts distinct in-scope names a source contributed; UNIQUE counts names only that source found.",
 		"crt.sh includes expired certificates. Cert Spotter lists unexpired ones only. Set CERTSPOTTER_API_KEY for higher limits.",
-		"Responses are cached for an hour under ~/.cache/dnsrex; run with --no-cache to force fresh queries.",
+		"Responses are cached for an hour in the user cache folder; run with --no-cache to force fresh queries.",
 	}
 	if m.summary != nil && m.summary.Dropped > 0 {
 		notes = append(notes, fmt.Sprintf("%d names were dropped as out of scope or invalid.", m.summary.Dropped))

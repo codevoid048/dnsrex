@@ -6,7 +6,6 @@ package resolve
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/netip"
 	"strings"
@@ -36,7 +35,7 @@ const (
 
 // Options configures a Resolver.
 type Options struct {
-	Servers  []string // host or host:port; empty means /etc/resolv.conf
+	Servers  []string // host or host:port; empty means the system's DNS servers
 	Timeout  time.Duration
 	Attempts int
 	QPS      int
@@ -55,11 +54,10 @@ type Resolver struct {
 func New(opt Options) (*Resolver, error) {
 	servers := opt.Servers
 	if len(servers) == 0 {
-		cfg, err := dns.ClientConfigFromFile("/etc/resolv.conf")
-		if err != nil {
-			return nil, fmt.Errorf("read resolv.conf: %w", err)
+		var err error
+		if servers, err = systemServers(); err != nil {
+			return nil, err
 		}
-		servers = cfg.Servers
 	}
 	var norm []string
 	for _, s := range servers {

@@ -2,9 +2,8 @@
 // can be compared with the last one: new hosts, hosts that went dead, and
 // changes to addresses, HTTP, certificates and technologies.
 //
-// The database lives at $XDG_DATA_HOME/dnsrex/history.db (default
-// ~/.local/share/dnsrex/history.db), in a 0700 directory with 0600
-// permissions. Every query is parameterised; stored strings were already
+// The database lives at DefaultPath, in a 0700 directory with 0600
+// permissions (on Windows the folder's normal access rules apply). Every query is parameterised; stored strings were already
 // sanitised by the engine and are treated as untrusted when displayed.
 package store
 
@@ -20,6 +19,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -63,10 +63,14 @@ type Store struct {
 	db *sql.DB
 }
 
-// DefaultPath is $XDG_DATA_HOME/dnsrex/history.db or
-// ~/.local/share/dnsrex/history.db.
+// DefaultPath is $XDG_DATA_HOME/dnsrex/history.db when XDG_DATA_HOME is
+// set, otherwise %LocalAppData%\dnsrex\history.db on Windows and
+// ~/.local/share/dnsrex/history.db elsewhere.
 func DefaultPath() (string, error) {
 	base := os.Getenv("XDG_DATA_HOME")
+	if (base == "" || !filepath.IsAbs(base)) && runtime.GOOS == "windows" {
+		base = os.Getenv("LocalAppData")
+	}
 	if base == "" || !filepath.IsAbs(base) {
 		home, err := os.UserHomeDir()
 		if err != nil {

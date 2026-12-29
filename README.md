@@ -29,7 +29,7 @@ Only scan domains you own or have permission to test.
 
 ## Install
 
-Requires Go 1.27 or later.
+Runs on Linux, macOS and Windows. Requires Go 1.27 or later.
 
 ```sh
 go install github.com/codevoid048/dnsrex/cmd/dnsrex@latest
@@ -70,7 +70,7 @@ usage:
   -csv string
           write one CSV row per host to this file when the scan ends
   -db string
-          history database (default $XDG_DATA_HOME/dnsrex/history.db)
+          history database (default: dnsrex/history.db in the user data folder, see README)
   -dns-timeout duration
           timeout per DNS query attempt (default 3s)
   -json
@@ -100,7 +100,7 @@ usage:
   -qps int
           maximum DNS queries per second (default 300)
   -resolvers string
-          comma separated DNS servers (default: /etc/resolv.conf)
+          comma separated DNS servers (default: the system's DNS servers)
   -sources string
           comma separated sources to use (crtsh,certspotter,shodan-ct); default all
   -version
@@ -189,8 +189,15 @@ permutations are skipped and the Log says why. Pick other DNS servers with
 
 ## History
 
-Each scan is saved to `~/.local/share/dnsrex/history.db` (or
-`$XDG_DATA_HOME/dnsrex`), with the full report. Saving starts when the scan
+Each scan is saved, with the full report, to:
+
+| System | Path |
+|---|---|
+| Linux, macOS | `~/.local/share/dnsrex/history.db` |
+| Windows | `%LocalAppData%\dnsrex\history.db` |
+
+If `XDG_DATA_HOME` is set, `$XDG_DATA_HOME/dnsrex/history.db` is used on
+every system. Saving starts when the scan
 starts and repeats every 20 seconds, so a crash or a killed process keeps
 everything found up to the last save. The last 100 scans per
 domain are kept. Names seen before are checked again on every scan, so a

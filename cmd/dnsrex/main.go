@@ -76,7 +76,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&o.json, "json", false, "print NDJSON events instead of the TUI (default when not a terminal)")
 	fs.BoolVar(&o.noCache, "no-cache", false, "bypass the on-disk response cache")
 	fs.BoolVar(&o.noRDAP, "no-rdap", false, "skip the RDAP registration lookup")
-	fs.StringVar(&o.resolvers, "resolvers", "", "comma separated DNS servers (default: /etc/resolv.conf)")
+	fs.StringVar(&o.resolvers, "resolvers", "", "comma separated DNS servers (default: the system's DNS servers)")
 	fs.IntVar(&o.concurrency, "concurrency", 50, "parallel host resolutions")
 	fs.IntVar(&o.qps, "qps", 300, "maximum DNS queries per second")
 	fs.DurationVar(&o.dnsTimeout, "dns-timeout", 3*time.Second, "timeout per DNS query attempt")
@@ -94,7 +94,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&o.noMine, "no-mine", false, "do not follow names found in records, certificates and pages")
 	fs.StringVar(&o.activeRes, "active-resolvers", "", "DNS servers for active discovery lookups (hits are re-checked)")
 	fs.BoolVar(&o.noHistory, "no-history", false, "do not read or save scan history")
-	fs.StringVar(&o.dbPath, "db", "", "history database (default $XDG_DATA_HOME/dnsrex/history.db)")
+	fs.StringVar(&o.dbPath, "db", "", "history database (default: dnsrex/history.db in the user data folder, see README)")
 	showVersion := fs.Bool("version", false, "print version and exit")
 	fs.Usage = func() {
 		fmt.Fprintf(stderr, "dnsrex %s: subdomain discovery and probing with a terminal UI\n\n"+
