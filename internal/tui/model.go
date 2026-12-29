@@ -499,10 +499,10 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	case "?":
 		m.showHelp = true
 		return nil
-	case "tab":
+	case "tab", "right":
 		m.tab = (m.tab + 1) % tab(len(tabNames))
 		return nil
-	case "shift+tab":
+	case "shift+tab", "left":
 		m.tab = (m.tab + tab(len(tabNames)) - 1) % tab(len(tabNames))
 		return nil
 	case "1", "2", "3", "4", "5", "6":

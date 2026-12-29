@@ -4,6 +4,7 @@
 package fetch
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -52,6 +53,7 @@ type Options struct {
 type Request struct {
 	URL      string
 	Headers  map[string]string
+	Body     []byte // sent as a POST when set; only for lookups that are safe to repeat
 	MaxBytes int64
 	NoCache  bool
 	Retries  int // overrides Options.Retries when > 0
@@ -130,8 +132,12 @@ func (c *Client) Get(ctx context.Context, r Request) ([]byte, error) {
 		r.MaxBytes = DefaultMaxBytes
 	}
 	useCache := c.opt.CacheDir != "" && !r.NoCache
+	cacheKey := r.URL
+	if r.Body != nil {
+		cacheKey += "\x00" + string(r.Body)
+	}
 	if useCache {
-		if b, ok := c.cacheGet(r.URL); ok {
+		if b, ok := c.cacheGet(cacheKey); ok {
 			return b, nil
 		}
 	}
@@ -161,7 +167,7 @@ func (c *Client) Get(ctx context.Context, r Request) ([]byte, error) {
 		b, err := c.do(ctx, r)
 		if err == nil {
 			if useCache {
-				c.cachePut(r.URL, b)
+				c.cachePut(cacheKey, b)
 			}
 			return b, nil
 		}
@@ -174,7 +180,11 @@ func (c *Client) Get(ctx context.Context, r Request) ([]byte, error) {
 }
 
 func (c *Client) do(ctx context.Context, r Request) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.URL, nil)
+	method, body := http.MethodGet, io.Reader(nil)
+	if r.Body != nil {
+		method, body = http.MethodPost, bytes.NewReader(r.Body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, r.URL, body)
 	if err != nil {
 		return nil, err
 	}

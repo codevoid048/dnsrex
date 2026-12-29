@@ -62,6 +62,10 @@ func key(m *Model, k string) {
 		msg = tea.KeyPressMsg{Code: tea.KeyEnter}
 	case "tab":
 		msg = tea.KeyPressMsg{Code: tea.KeyTab}
+	case "left":
+		msg = tea.KeyPressMsg{Code: tea.KeyLeft}
+	case "right":
+		msg = tea.KeyPressMsg{Code: tea.KeyRight}
 	default:
 		r := []rune(k)[0]
 		msg = tea.KeyPressMsg{Code: r, Text: k}
@@ -365,5 +369,31 @@ func TestVendorStatusExplained(t *testing.T) {
 	out = ansi.Strip(m.View().Content)
 	if !strings.Contains(out, "protocol mismatch") || !strings.Contains(out, "HTTP/2") {
 		t.Errorf("detail missing status note or protocol:\n%s", out)
+	}
+}
+
+func TestArrowKeysSwitchViews(t *testing.T) {
+	m := seeded()
+	key(m, "right")
+	if m.tab != tabDomain {
+		t.Fatalf("right from Hosts: tab %d", m.tab)
+	}
+	key(m, "left")
+	key(m, "left")
+	if m.tab != tabChanges {
+		t.Fatalf("left should wrap from Hosts to Changes: tab %d", m.tab)
+	}
+	key(m, "right")
+	if m.tab != tabHosts {
+		t.Fatalf("right should wrap from Changes to Hosts: tab %d", m.tab)
+	}
+
+	// While typing a filter the arrows move the cursor, not the view.
+	key(m, "/")
+	key(m, "w")
+	key(m, "left")
+	key(m, "right")
+	if m.tab != tabHosts || !m.filtering {
+		t.Fatalf("arrows changed the view while filtering: tab %d filtering %v", m.tab, m.filtering)
 	}
 }

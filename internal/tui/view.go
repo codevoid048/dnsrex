@@ -230,14 +230,14 @@ func (m *Model) footer() string {
 	var keys []kh
 	switch m.tab {
 	case tabHosts:
-		keys = []kh{{"j/k", "move"}, {"/", "filter"}, {"s/S", "sort"}, {"f", "show:" + filterNames[m.statusF]}, {"w", "wildcards"}, {"enter", "zoom"}, {"y", "copy"}, {"e", "export"}, {"n", "new scan"}, {"tab", "view"}, {"?", "help"}, {"q", "quit"}}
+		keys = []kh{{"j/k", "move"}, {"/", "filter"}, {"s/S", "sort"}, {"f", "show:" + filterNames[m.statusF]}, {"w", "wildcards"}, {"enter", "zoom"}, {"y", "copy"}, {"e", "export"}, {"n", "new scan"}, {"←/→", "view"}, {"?", "help"}, {"q", "quit"}}
 		if m.saved {
 			keys = append([]kh{{"r", "scan again"}}, keys...)
 		}
 	case tabInsights:
-		keys = []kh{{"j/k", "select tech"}, {"enter", "filter hosts"}, {"J/K", "scroll findings"}, {"e", "export"}, {"tab", "view"}, {"?", "help"}, {"q", "quit"}}
+		keys = []kh{{"j/k", "select tech"}, {"enter", "filter hosts"}, {"J/K", "scroll findings"}, {"e", "export"}, {"←/→", "view"}, {"?", "help"}, {"q", "quit"}}
 	default:
-		keys = []kh{{"j/k", "scroll"}, {"g/G", "top/bottom"}, {"tab", "view"}, {"1-6", "jump"}, {"e", "export"}, {"n", "new scan"}, {"?", "help"}, {"q", "quit"}}
+		keys = []kh{{"j/k", "scroll"}, {"g/G", "top/bottom"}, {"←/→", "view"}, {"1-6", "jump"}, {"e", "export"}, {"n", "new scan"}, {"?", "help"}, {"q", "quit"}}
 	}
 	var parts []string
 	for _, k := range keys {
@@ -581,7 +581,7 @@ func (m *Model) helpBox() string {
 		title string
 		keys  [][2]string
 	}{
-		{"Global", [][2]string{{"tab / shift+tab", "next / previous view"}, {"1 … 6", "hosts, domain, sources, log, insights, changes"}, {"e", "export JSON and CSV to the current directory"}, {"n", "new scan (stops this one)"}, {"?", "toggle this help"}, {"q / ctrl+c", "quit (stops the scan)"}}},
+		{"Global", [][2]string{{"→ / tab", "next view"}, {"← / shift+tab", "previous view"}, {"1 … 6", "hosts, domain, sources, log, insights, changes"}, {"e", "export JSON and CSV to the current directory"}, {"n", "new scan (stops this one)"}, {"?", "toggle this help"}, {"q / ctrl+c", "quit (stops the scan)"}}},
 		{"Hosts", [][2]string{{"j k / ↑ ↓", "move"}, {"g G", "first / last"}, {"ctrl+d ctrl+u", "page down / up"}, {"/", "filter: name ip title tech server hosting"}, {"esc", "clear filters / leave zoom"}, {"s / S", "cycle sort / reverse"}, {"f", "status: all live web dead pending flagged"}, {"w", "show / hide wildcard matches"}, {"enter / z", "zoom details"}, {"J K", "scroll details"}, {"y Y i", "copy name / all names / addresses"}}},
 		{"Insights", [][2]string{{"j k", "select technology"}, {"enter", "show hosts running it"}, {"J K", "scroll findings"}}},
 		{"Legend", [][2]string{{"● ◆ ○", "live, wildcard match, pending"}, {"· ◌ ▲ ✖", "nxdomain, no data, error, dangling"}, {"HTTP", "status, … probing, - skipped, × no answer"}, {"N D T I W *", "new since last scan, dangling, TLS issue, internal IP, wildcard, wildcard cert"}}},

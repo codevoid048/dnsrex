@@ -4,6 +4,16 @@ Notable changes to dnsrex, newest first. Versions follow
 [Semantic Versioning](https://semver.org). The section for a version is
 used as its GitHub release notes.
 
+## v0.7.0 (2026-12-29)
+
+- Five new passive sources, none of which needs an API key: the Wayback
+  Machine (names from archived pages, often old hosts nothing else lists),
+  HackerTarget, Anubis, subdomain.center and THC. Set
+  `HACKERTARGET_API_KEY` for more than HackerTarget's free daily lookups.
+- `←` and `→` switch between views, like `tab` and `shift+tab`.
+- The start screen lists sources several per line, so it fits an 80x24
+  terminal.
+
 ## v0.6.0 (2026-12-29)
 
 First public release.

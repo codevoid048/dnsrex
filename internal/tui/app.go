@@ -651,16 +651,38 @@ func (a *App) startScreen() string {
 	}
 	row(rowResolvers, "active DNS", editing(rowResolvers, dim(cres)))
 
-	for i, name := range a.set.Sources {
+	// Sources share lines, as many as fit, so the screen stays short. Each
+	// source is still its own focusable row; the cursor marks the focused one.
+	const cell = 21 // "▸ ☑ ", the longest name and a space
+	perLine := 1
+	if a.width > 0 {
+		perLine = max(1, min(4, len(a.set.Sources), (a.width-8-15)/cell))
+	}
+	for start := 0; start < len(a.set.Sources); start += perLine {
 		title := ""
-		if i == 0 {
+		if start == 0 {
 			title = "sources"
 		}
-		mark := st.muted.Render("☐ ")
-		if a.set.Enabled[name] {
-			mark = st.ok.Render("☑ ")
+		label := st.label.Render(pad(title, 13))
+		var cells []string
+		for i := start; i < min(start+perLine, len(a.set.Sources)); i++ {
+			name := a.set.Sources[i]
+			mark := st.muted.Render("☐ ")
+			if a.set.Enabled[name] {
+				mark = st.ok.Render("☑ ")
+			}
+			text := name
+			if a.focus == rowSource+i {
+				text = st.bold.Render(name)
+				label = st.bold.Render(pad(title, 13))
+			}
+			c := cursor(rowSource+i) + mark + text
+			if i < min(start+perLine, len(a.set.Sources))-1 {
+				c += strings.Repeat(" ", max(1, cell-4-len(name)))
+			}
+			cells = append(cells, c)
 		}
-		row(rowSource+i, title, mark+name)
+		line("  " + label + strings.Join(cells, ""))
 	}
 	for _, s := range a.opt.Info {
 		line("  " + st.muted.Render(s))
@@ -682,7 +704,11 @@ func (a *App) startScreen() string {
 	line("")
 	line(a.startHint())
 	b.WriteString(st.muted.Render("Only scan domains you own or are permitted to test."))
-	return a.place(st.panelFocus.Padding(1, 3).Render(b.String()))
+	box := st.panelFocus.Padding(1, 3).Render(b.String())
+	if a.height > 0 && lipgloss.Height(box) > a.height {
+		box = st.panelFocus.Padding(0, 3).Render(b.String()) // short terminal: drop the top and bottom padding
+	}
+	return a.place(box)
 }
 
 func (a *App) startHint() string {

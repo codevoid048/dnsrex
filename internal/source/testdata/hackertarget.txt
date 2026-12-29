@@ -1,0 +1,8 @@
+url824.advocacy.hackerone.com,104.18.33.123
+api.hackerone.com,172.64.151.42
+mta-sts.ave-mail.hackerone.com,185.199.111.153
+docs.hackerone.com,172.64.151.42
+mta-sts.forwarding.hackerone.com,185.199.111.153
+gslink.hackerone.com,18.173.132.30
+mta-sts.managed.hackerone.com,185.199.110.153
+mta-sts.hackerone.com,185.199.111.153

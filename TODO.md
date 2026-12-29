@@ -3,7 +3,7 @@
 ## Discovery
 
 - [ ] More passive sources, with optional API keys: VirusTotal,
-      SecurityTrails, Chaos, web archives.
+      SecurityTrails, Chaos.
 - [ ] Fall back to the crt.sh Postgres interface when its web API fails.
 - [ ] Walk NSEC3 chains and crack the hashes offline with the wordlist.
 - [ ] Reverse DNS sweeps of netblocks the target owns (needs reliable

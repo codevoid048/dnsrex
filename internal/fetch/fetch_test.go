@@ -3,6 +3,7 @@ package fetch
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -149,5 +150,34 @@ func TestRequestRetriesOverride(t *testing.T) {
 	b, err := c.Get(context.Background(), Request{URL: srv.URL, NoCache: true, Retries: 6})
 	if err != nil || string(b) != "ok" || hits.Load() != 6 {
 		t.Fatalf("got %q %v after %d hits", b, err, hits.Load())
+	}
+}
+
+func TestPostBodyAndCacheKey(t *testing.T) {
+	var methods []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		methods = append(methods, r.Method)
+		w.Write([]byte("echo:" + string(b)))
+	}))
+	defer srv.Close()
+	c := New(Options{Allow: allowOnly("127.0.0.1"), CacheDir: t.TempDir()})
+	ctx := context.Background()
+	a, err := c.Get(ctx, Request{URL: srv.URL, Body: []byte(`{"page":1}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := c.Get(ctx, Request{URL: srv.URL, Body: []byte(`{"page":2}`)})
+	again, _ := c.Get(ctx, Request{URL: srv.URL, Body: []byte(`{"page":1}`)})
+	if string(a) != `echo:{"page":1}` || string(b) != `echo:{"page":2}` {
+		t.Fatalf("bodies mixed up: %q %q", a, b)
+	}
+	if string(again) != string(a) || len(methods) != 2 {
+		t.Fatalf("same body should come from the cache: %d requests, %q", len(methods), again)
+	}
+	for _, m := range methods {
+		if m != http.MethodPost {
+			t.Fatalf("method %s, want POST", m)
+		}
 	}
 }

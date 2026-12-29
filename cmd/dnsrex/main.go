@@ -39,7 +39,7 @@ import (
 )
 
 // version is set by release builds (-ldflags "-X main.version=...").
-var version = "0.6.0"
+var version = "0.7.0"
 
 type options struct {
 	json         bool
@@ -81,7 +81,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.IntVar(&o.concurrency, "concurrency", 50, "parallel host resolutions")
 	fs.IntVar(&o.qps, "qps", 300, "maximum DNS queries per second")
 	fs.DurationVar(&o.dnsTimeout, "dns-timeout", 3*time.Second, "timeout per DNS query attempt")
-	fs.StringVar(&o.sources, "sources", "", "comma separated sources to use (crtsh,certspotter,shodan-ct); default all")
+	fs.StringVar(&o.sources, "sources", "", "comma separated sources to use (crtsh,certspotter,shodan-ct,wayback,hackertarget,anubis,subdomain-center,thc); default all")
 	fs.BoolVar(&o.noProbe, "no-probe", false, "do not send HTTP/TLS requests to discovered hosts")
 	fs.StringVar(&o.ports, "ports", "", "extra ports to probe besides 443 and 80, e.g. 8080,8443")
 	fs.IntVar(&o.probeConc, "probe-concurrency", 25, "hosts probed at once")
@@ -102,7 +102,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			"usage:\n  dnsrex [flags]            start the TUI and enter a domain there\n"+
 			"  dnsrex [flags] <domain>   start scanning immediately\n\n", version)
 		fs.PrintDefaults()
-		fmt.Fprintln(stderr, "\nenvironment:\n  CERTSPOTTER_API_KEY  optional Cert Spotter key for higher rate limits")
+		fmt.Fprintln(stderr, "\nenvironment:\n  CERTSPOTTER_API_KEY   optional Cert Spotter key for higher rate limits\n  HACKERTARGET_API_KEY  optional HackerTarget key for more than the free daily lookups")
 	}
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -176,7 +176,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 			f(engine.LogEvent{Time: time.Now(), Level: engine.LevelWarn, Msg: fmt.Sprintf(format, args...)})
 		},
 	})
-	allSources := source.Default(fc, os.Getenv("CERTSPOTTER_API_KEY"))
+	allSources := source.Default(fc, source.Keys{
+		CertSpotter:  os.Getenv("CERTSPOTTER_API_KEY"),
+		HackerTarget: os.Getenv("HACKERTARGET_API_KEY"),
+	})
 	picked, err := pickSources(allSources, o.sources)
 	if err != nil {
 		fmt.Fprintln(stderr, "dnsrex:", err)

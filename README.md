@@ -14,7 +14,9 @@ Only scan domains you own or have permission to test.
 ## Features
 
 - Passive discovery from certificate transparency (crt.sh, Cert Spotter,
-  Shodan CT) and from names found in DNS records, certificates and pages.
+  Shodan CT), the Wayback Machine, subdomain databases (HackerTarget,
+  Anubis, subdomain.center, THC) and names found in DNS records,
+  certificates and pages. None of them needs an API key.
 - Active discovery, off by default: wordlist brute force, permutations of
   found names, zone transfer (AXFR) and NSEC zone walking.
 - DNS resolution with wildcard detection and dangling CNAME checks.
@@ -79,7 +81,7 @@ dnsrex --active --active-resolvers 1.1.1.1,9.9.9.9 example.com
 
 ```
 $ dnsrex -h
-dnsrex 0.6.0: subdomain discovery and probing with a terminal UI
+dnsrex 0.7.0: subdomain discovery and probing with a terminal UI
 
 usage:
   dnsrex [flags]            start the TUI and enter a domain there
@@ -126,14 +128,15 @@ usage:
   -resolvers string
           comma separated DNS servers (default: the system's DNS servers)
   -sources string
-          comma separated sources to use (crtsh,certspotter,shodan-ct); default all
+          comma separated sources to use (crtsh,certspotter,shodan-ct,wayback,hackertarget,anubis,subdomain-center,thc); default all
   -version
           print version and exit
   -wordlist string
           brute force wordlist file (default: built-in 20k list)
 
 environment:
-  CERTSPOTTER_API_KEY  optional Cert Spotter key for higher rate limits
+  CERTSPOTTER_API_KEY   optional Cert Spotter key for higher rate limits
+  HACKERTARGET_API_KEY  optional HackerTarget key for more than the free daily lookups
 ```
 
 A domain argument is required when output is not a terminal. Exit codes:
@@ -160,6 +163,7 @@ During a scan there are six views:
 
 | Key | Action |
 | --- | --- |
+| `←` `→`, `tab` `shift+tab` | previous or next view |
 | `j` `k`, `↑` `↓` | move |
 | `/` | filter by name, IP, title, technology, server, hosting |
 | `s` `S` | change sort, reverse |
@@ -244,6 +248,8 @@ dnsrex treats everything it receives as untrusted.
   is shown. CSV cells that could be read as formulas are escaped.
 - Reports and the history database are written with 0600 permissions.
 - ASN lookups send resolved IPs to Team Cymru's DNS service.
+- Passive sources are third-party services: each one learns which domain
+  you looked up. Turn sources off on the start screen or with `--sources`.
 
 ## Development
 
