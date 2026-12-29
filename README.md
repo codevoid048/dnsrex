@@ -9,6 +9,8 @@ scripts.
 
 Only scan domains you own or have permission to test.
 
+![dnsrex Hosts view: subdomains of zonetransfer.me with addresses, HTTP status, hosting and a detail pane](docs/hosts.png)
+
 ## Features
 
 - Passive discovery from certificate transparency (crt.sh, Cert Spotter,
@@ -118,6 +120,8 @@ A domain argument is required when output is not a terminal. Exit codes:
 The start screen takes a domain and lets you change settings for the next
 scan: probing, extra ports, active discovery, wordlist and sources. Flags set the starting values. Recent scans are listed below;
 `enter` or a click opens the saved result without scanning again.
+
+![dnsrex Insights view: zone transfer allowed, untrusted TLS chain, internal addresses in public DNS](docs/insights.png)
 
 During a scan there are six views:
 
