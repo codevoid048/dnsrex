@@ -48,21 +48,9 @@ type Server struct {
 // at test cleanup.
 func Start(t *testing.T, z Zone) *Server {
 	t.Helper()
-	var pc net.PacketConn
-	var ln net.Listener
-	for i := 0; i < 20 && ln == nil; i++ {
-		p, err := net.ListenPacket("udp", "127.0.0.1:0")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if l, err := net.Listen("tcp", p.LocalAddr().String()); err == nil {
-			pc, ln = p, l
-		} else {
-			p.Close()
-		}
-	}
-	if ln == nil {
-		t.Fatal("no free port for UDP and TCP")
+	pc, ln, err := listenPair()
+	if err != nil {
+		t.Fatalf("no free port for UDP and TCP: %v", err)
 	}
 	s := &Server{Addr: pc.LocalAddr().String(), zone: z}
 	udp := &dns.Server{PacketConn: pc, Handler: dns.HandlerFunc(s.handle)}
@@ -71,6 +59,40 @@ func Start(t *testing.T, z Zone) *Server {
 	go func() { _ = tcp.ActivateAndServe() }()
 	t.Cleanup(func() { _ = udp.Shutdown(); _ = tcp.Shutdown() })
 	return s
+}
+
+// listenPair opens UDP and TCP on the same loopback port. TCP picks the
+// port first: Windows reserves large TCP port ranges (Hyper-V), so a port
+// that is free for UDP is often refused for TCP. The other order is tried
+// too, in case UDP is the restricted one.
+func listenPair() (net.PacketConn, net.Listener, error) {
+	var last error
+	for i := 0; i < 40; i++ {
+		if i%2 == 0 {
+			ln, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				return nil, nil, err
+			}
+			pc, err := net.ListenPacket("udp", ln.Addr().String())
+			if err == nil {
+				return pc, ln, nil
+			}
+			ln.Close()
+			last = err
+		} else {
+			pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+			if err != nil {
+				return nil, nil, err
+			}
+			ln, err := net.Listen("tcp", pc.LocalAddr().String())
+			if err == nil {
+				return pc, ln, nil
+			}
+			pc.Close()
+			last = err
+		}
+	}
+	return nil, nil, last
 }
 
 // Queries returns how many questions were answered.
