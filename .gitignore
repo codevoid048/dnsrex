@@ -1,0 +1,9 @@
+/bin/
+
+# Scan output stays local: reports, exports, history databases.
+/*.json
+/*.csv
+/*.ndjson
+*.db
+*.db-shm
+*.db-wal

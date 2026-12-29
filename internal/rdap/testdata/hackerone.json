@@ -1,0 +1,150 @@
+{
+ "objectClassName": "domain",
+ "handle": "1341985685_DOMAIN_COM-VRSN",
+ "ldhName": "HACKERONE.COM",
+ "links": [
+  {
+   "value": "https://rdap.verisign.com/com/v1/domain/hackerone.com",
+   "rel": "self",
+   "href": "https://rdap.verisign.com/com/v1/domain/hackerone.com",
+   "type": "application/rdap+json"
+  },
+  {
+   "value": "https://rdap.verisign.com/com/v1/domain/hackerone.com",
+   "rel": "related",
+   "href": "https://rdap.cloudflare.com/rdap/v1/domain/HACKERONE.COM",
+   "type": "application/rdap+json"
+  }
+ ],
+ "status": [
+  "client delete prohibited",
+  "client transfer prohibited",
+  "client update prohibited",
+  "server delete prohibited",
+  "server transfer prohibited",
+  "server update prohibited"
+ ],
+ "entities": [
+  {
+   "objectClassName": "entity",
+   "handle": "1910",
+   "roles": [
+    "registrar"
+   ],
+   "links": [
+    {
+     "href": "http://www.cloudflare.com",
+     "type": "text/html",
+     "value": "https://rdap.cloudflare.com/rdap/v1/",
+     "rel": "about"
+    }
+   ],
+   "publicIds": [
+    {
+     "type": "IANA Registrar ID",
+     "identifier": "1910"
+    }
+   ],
+   "vcardArray": [
+    "vcard",
+    [
+     [
+      "version",
+      {},
+      "text",
+      "4.0"
+     ],
+     [
+      "fn",
+      {},
+      "text",
+      "Cloudflare, Inc."
+     ]
+    ]
+   ],
+   "entities": [
+    {
+     "objectClassName": "entity",
+     "roles": [
+      "abuse"
+     ],
+     "vcardArray": [
+      "vcard",
+      [
+       [
+        "version",
+        {},
+        "text",
+        "4.0"
+       ],
+       [
+        "fn",
+        {},
+        "text",
+        ""
+       ],
+       [
+        "tel",
+        {
+         "type": "voice"
+        },
+        "uri",
+        "tel:+1.6503198930"
+       ],
+       [
+        "email",
+        {},
+        "text",
+        "registrar-abuse@cloudflare.com"
+       ]
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "events": [
+  {
+   "eventAction": "registration",
+   "eventDate": "2007-11-26T19:45:36Z"
+  },
+  {
+   "eventAction": "expiration",
+   "eventDate": "2027-11-26T19:45:36Z"
+  },
+  {
+   "eventAction": "last changed",
+   "eventDate": "2026-08-29T12:00:40Z"
+  },
+  {
+   "eventAction": "last update of RDAP database",
+   "eventDate": "2026-12-28T19:02:03Z"
+  }
+ ],
+ "secureDNS": {
+  "delegationSigned": true,
+  "dsData": [
+   {
+    "keyTag": 2371,
+    "algorithm": 13,
+    "digestType": 2,
+    "digest": "5BB3CF845BAE1692299CCE6623AF80AC8B8AB20434796D754FD20634C7282D87"
+   }
+  ]
+ },
+ "nameservers": [
+  {
+   "objectClassName": "nameserver",
+   "ldhName": "A.NS.HACKERONE.COM"
+  },
+  {
+   "objectClassName": "nameserver",
+   "ldhName": "B.NS.HACKERONE.COM"
+  }
+ ],
+ "rdapConformance": [
+  "rdap_level_0",
+  "icann_rdap_technical_implementation_guide_1",
+  "icann_rdap_response_profile_1"
+ ]
+}

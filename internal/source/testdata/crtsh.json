@@ -1,0 +1,76 @@
+[
+ {
+  "issuer_ca_id": 432477,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=YR2",
+  "common_name": "mta-sts.managed.hackerone.com",
+  "name_value": "mta-sts.managed.hackerone.com",
+  "id": 29075875696,
+  "not_before": "2026-08-25T19:48:20",
+  "not_after": "2026-11-23T19:48:19",
+  "serial_number": "054bef9949bddbdfede947ff4d37a126e8b0",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 432477,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=YR2",
+  "common_name": "mta-sts.managed.hackerone.com",
+  "name_value": "mta-sts.managed.hackerone.com",
+  "id": 29092114524,
+  "not_before": "2026-08-25T19:48:20",
+  "not_after": "2026-11-23T19:48:19",
+  "serial_number": "054bef9949bddbdfede947ff4d37a126e8b0",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 432476,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=YR1",
+  "common_name": "www.hackerone.com",
+  "name_value": "www.hackerone.com",
+  "id": 29269031519,
+  "not_before": "2026-08-21T19:29:41",
+  "not_after": "2026-11-19T19:29:40",
+  "serial_number": "0669477f9b05bc7054eccb12e0803085af10",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 432476,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=YR1",
+  "common_name": "www.hackerone.com",
+  "name_value": "www.hackerone.com",
+  "id": 29081085555,
+  "not_before": "2026-08-21T19:29:41",
+  "not_after": "2026-11-19T19:29:40",
+  "serial_number": "0669477f9b05bc7054eccb12e0803085af10",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 432476,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=YR1",
+  "common_name": "mta-sts.forwarding.hackerone.com",
+  "name_value": "mta-sts.forwarding.hackerone.com",
+  "id": 29028933545,
+  "not_before": "2026-08-20T15:13:49",
+  "not_after": "2026-11-18T15:13:48",
+  "serial_number": "06ebba70848d93074c4577b119d0857c64d9",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 432476,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=YR1",
+  "common_name": "mta-sts.forwarding.hackerone.com",
+  "name_value": "mta-sts.forwarding.hackerone.com",
+  "id": 29026470060,
+  "not_before": "2026-08-20T15:13:49",
+  "not_after": "2026-11-18T15:13:48",
+  "serial_number": "06ebba70848d93074c4577b119d0857c64d9",
+  "result_count": 2
+ },
+ {
+  "issuer_name": "C=US, O=Evil\u001b[31m, CN=X",
+  "common_name": "*.dev.hackerone.com",
+  "name_value": "*.dev.hackerone.com\nWWW.HackerOne.com\nevil.example.org\nfoo@hackerone.com",
+  "id": 1,
+  "not_before": "2020-01-01T00:00:00",
+  "not_after": "2021-01-01T00:00:00"
+ }
+]

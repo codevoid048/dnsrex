@@ -1,0 +1,46 @@
+[
+ {
+  "id": "13442219964",
+  "tbs_sha256": "b641391078bbd226a98fb48bdee5e9425aa5b43d06022ad0a93764e100f3f8b1",
+  "cert_sha256": "d304783e7489630d756792e8ee95f20421017795d0a26db679d0679ab3199f90",
+  "dns_names": [
+   "api.hackerone.com",
+   "hackerone.com",
+   "www.hackerone.com"
+  ],
+  "pubkey_sha256": "d81a880573da445cf50decb0860384d1e4bbcd758eebd536357075d27808e067",
+  "not_before": "2026-01-15T00:00:00Z",
+  "not_after": "2027-02-12T23:59:59Z",
+  "ca": false,
+  "server_auth": true,
+  "revoked": false
+ },
+ {
+  "id": "13485307188",
+  "tbs_sha256": "54d6f2d2a1860d41877fd63e56d078a8e09d0b5ca717a3e412a25f1ee096d63d",
+  "cert_sha256": "330e7600515e8aef3bd526afad23d8d66cf889e579813edb2ec04264d4d6cfcb",
+  "dns_names": [
+   "api.hackerone.com"
+  ],
+  "pubkey_sha256": "53456d97f736f415abd86737ba07d3940e1d072ab4bdb210cb85676f895047d3",
+  "not_before": "2026-01-19T00:00:00Z",
+  "not_after": "2027-02-17T23:59:59Z",
+  "ca": false,
+  "server_auth": true,
+  "revoked": false
+ },
+ {
+  "id": "13562806250",
+  "tbs_sha256": "0f4b9764bc16346affa925a2e838a46172ee01b0a5726cbe112db830e54a7b77",
+  "cert_sha256": "be2df6b1f7571a2d2e260979b916dd49bc49f57daef69965bf53e823f60445f0",
+  "dns_names": [
+   "api.hackerone.com"
+  ],
+  "pubkey_sha256": "2b24ef0710f81cff2eea9cd61a176a13998e65ec33161d6598b108d84aafcf30",
+  "not_before": "2026-01-26T00:00:00Z",
+  "not_after": "2027-02-24T23:59:59Z",
+  "ca": false,
+  "server_auth": true,
+  "revoked": false
+ }
+]

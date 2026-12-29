@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "tool": "dnsrex",
+  "tool_version": "test",
+  "domain": "example.com",
+  "registrable_domain": "example.com",
+  "started_at": "2026-12-29T12:00:00Z",
+  "finished_at": "2026-12-29T12:01:00Z",
+  "complete": true,
+  "rdap": {
+    "domain": "example.com",
+    "registrar": "Reg",
+    "dnssec": false,
+    "server": ""
+  },
+  "sources": [
+    {
+      "name": "crtsh",
+      "state": "done",
+      "count": 1
+    }
+  ],
+  "hosts": [
+    {
+      "name": "old.example.com",
+      "sources": [
+        "certspotter"
+      ],
+      "status": "nxdomain"
+    },
+    {
+      "name": "www.example.com",
+      "sources": [
+        "crtsh"
+      ],
+      "status": "resolved",
+      "ipv4": [
+        "192.0.2.10"
+      ],
+      "net": [
+        {
+          "ip": "192.0.2.10",
+          "asn": 64500,
+          "org": "EXAMPLE-NET - Example",
+          "country": "GB"
+        }
+      ],
+      "probe_state": "done",
+      "web": {
+        "https": {
+          "url": "https://www.example.com/",
+          "status": 200,
+          "title": "=HYPERLINK(\"http://evil\")",
+          "server": "nginx",
+          "hsts": "max-age=1",
+          "tech": [
+            {
+              "name": "Nginx",
+              "version": "1.25"
+            }
+          ]
+        },
+        "http": {
+          "url": "http://www.example.com/",
+          "status": 200,
+          "final_url": "https://www.example.com/"
+        },
+        "tls": {
+          "valid": false,
+          "problem": "expired",
+          "version": "TLS 1.3",
+          "cipher": "",
+          "issuer": "Test CA",
+          "sans": [
+            "www.example.com"
+          ],
+          "not_before": "0001-01-01T00:00:00Z",
+          "not_after": "2026-12-24T12:00:00Z",
+          "chain_length": 0
+        }
+      }
+    }
+  ],
+  "summary": {
+    "hosts": 2,
+    "by_status": null,
+    "wildcard_hosts": 0,
+    "dropped_out_of_scope_or_invalid": 0,
+    "probed": 0,
+    "web": 0,
+    "tls_issues": 0,
+    "sources_ok": null,
+    "duration_ns": 0
+  }
+}
