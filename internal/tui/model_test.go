@@ -296,11 +296,17 @@ func TestExportKey(t *testing.T) {
 	}
 }
 
-func TestHeaderShowsTimeLimit(t *testing.T) {
+func TestStoppedScanAndSources(t *testing.T) {
 	m := seeded()
-	m.Update(batch(engine.DoneEvent{Summary: engine.Summary{Cancelled: true, TimedOut: true}}))
-	if out := ansi.Strip(m.View().Content); !strings.Contains(out, "time limit reached") {
+	m.Update(batch(engine.SourceEvent{Name: "brute", Active: true, State: engine.SourceStopped, Tried: 11622, Total: 19998},
+		engine.DoneEvent{Summary: engine.Summary{Cancelled: true}}))
+	out := ansi.Strip(m.View().Content)
+	if !strings.Contains(out, "stopped") || strings.Contains(out, "time limit") {
 		t.Errorf("header: %s", strings.SplitN(out, "\n", 2)[0])
+	}
+	key(m, "3")
+	if out := ansi.Strip(m.View().Content); !strings.Contains(out, "■ brute") {
+		t.Errorf("stopped job not shown as stopped:\n%s", out)
 	}
 }
 

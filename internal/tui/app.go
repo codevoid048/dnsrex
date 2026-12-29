@@ -3,7 +3,6 @@ package tui
 import (
 	"slices"
 	"strings"
-	"time"
 
 	bkey "charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
@@ -22,8 +21,7 @@ type Settings struct {
 	Enabled map[string]bool // sources that will run
 	Probe   bool
 	Ports   []int // extra ports besides 443 and 80
-	MaxTime time.Duration
-	Mine    bool // follow names referenced by records, certificates and pages
+	Mine    bool  // follow names referenced by records, certificates and pages
 
 	// Active discovery. Every scan with Active set asks the user to
 	// confirm permission for that domain before anything is sent.
@@ -53,26 +51,6 @@ func (s Settings) clone() Settings {
 		c.Enabled[k] = v
 	}
 	return c
-}
-
-// timePresets are the values ←/→ step through for the time limit.
-var timePresets = []time.Duration{time.Minute, 2 * time.Minute, 5 * time.Minute, 10 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour, 2 * time.Hour, 6 * time.Hour}
-
-func stepTime(cur time.Duration, dir int) time.Duration {
-	if dir > 0 {
-		for _, p := range timePresets {
-			if p > cur {
-				return p
-			}
-		}
-		return cur
-	}
-	for i := len(timePresets) - 1; i >= 0; i-- {
-		if timePresets[i] < cur {
-			return timePresets[i]
-		}
-	}
-	return cur
 }
 
 // StartFunc launches a scan of d with settings s. Its events must be sent
@@ -115,7 +93,6 @@ const (
 	rowDomain = iota
 	rowProbe
 	rowPorts
-	rowTime
 	rowMine
 	rowActive
 	rowWordlist
@@ -167,9 +144,6 @@ func NewApp(opt AppOptions) *App {
 	ed.SetWidth(40)
 
 	set := opt.Settings.clone()
-	if set.MaxTime <= 0 {
-		set.MaxTime = 10 * time.Minute
-	}
 	a := &App{opt: opt, set: set, input: in, editor: ed, dark: true, st: newStyles(true), initial: opt.Initial != nil}
 	a.wordDesc = a.describeWordlist(set.Wordlist)
 	for _, h := range opt.History {
@@ -477,13 +451,6 @@ func (a *App) startKey(k tea.KeyPressMsg) tea.Cmd {
 		case "backspace", "delete":
 			a.set.Wordlist, a.wordDesc = "", a.describeWordlist("")
 		}
-	case rowTime:
-		switch ks {
-		case "left", "h", "-":
-			a.set.MaxTime = stepTime(a.set.MaxTime, -1)
-		case "right", "l", "+", "space", "enter":
-			a.set.MaxTime = stepTime(a.set.MaxTime, 1)
-		}
 	default:
 		if ks == "space" || ks == "enter" {
 			name := a.set.Sources[a.focus-rowSource]
@@ -663,7 +630,6 @@ func (a *App) startScreen() string {
 		ports += "  (probing off)"
 	}
 	row(rowPorts, "extra ports", editing(rowPorts, st.muted.Render(ports)))
-	row(rowTime, "time limit", "‹ "+shortDur(a.set.MaxTime)+" ›")
 	row(rowMine, "follow refs", onOff(a.set.Mine, "")+st.muted.Render("  names in records, certificates, pages"))
 
 	if a.set.Active {
@@ -733,23 +699,9 @@ func (a *App) startHint() string {
 		return hint("enter", "save", "esc", "cancel")
 	case a.focus == rowDomain:
 		return hint("enter", "scan", "tab", "complete", "↓", "settings", "esc", "quit")
-	case a.focus == rowTime:
-		return hint("←/→", "change", "↑/↓", "move", "esc", "back")
 	case a.focus == rowPorts || a.focus == rowWordlist || a.focus == rowResolvers:
 		return hint("enter", "edit", "del", "reset", "↑/↓", "move", "esc", "back")
 	default:
 		return hint("space", "toggle", "↑/↓", "move", "esc", "back")
 	}
-}
-
-// shortDur prints whole durations compactly: 45s, 10m, 1h30m.
-func shortDur(d time.Duration) string {
-	s := d.Round(time.Second).String()
-	if strings.HasSuffix(s, "m0s") {
-		s = strings.TrimSuffix(s, "0s")
-	}
-	if strings.HasSuffix(s, "h0m") {
-		s = strings.TrimSuffix(s, "0m")
-	}
-	return s
 }

@@ -38,33 +38,31 @@ import (
 	"github.com/codevoid048/dnsrex/internal/tui"
 )
 
-const version = "0.5.0"
+const version = "0.6.0"
 
 type options struct {
-	json          bool
-	noCache       bool
-	noRDAP        bool
-	resolvers     string
-	concurrency   int
-	qps           int
-	sourceTimeout time.Duration
-	dnsTimeout    time.Duration
-	sources       string
-	maxTime       time.Duration
-	noProbe       bool
-	ports         string
-	probeConc     int
-	perIP         int
-	probeTimeout  time.Duration
-	outJSON       string
-	outCSV        string
-	active        bool
-	wordlist      string
-	noPermute     bool
-	noMine        bool
-	activeRes     string
-	noHistory     bool
-	dbPath        string
+	json         bool
+	noCache      bool
+	noRDAP       bool
+	resolvers    string
+	concurrency  int
+	qps          int
+	dnsTimeout   time.Duration
+	sources      string
+	noProbe      bool
+	ports        string
+	probeConc    int
+	perIP        int
+	probeTimeout time.Duration
+	outJSON      string
+	outCSV       string
+	active       bool
+	wordlist     string
+	noPermute    bool
+	noMine       bool
+	activeRes    string
+	noHistory    bool
+	dbPath       string
 }
 
 func main() {
@@ -81,10 +79,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.resolvers, "resolvers", "", "comma separated DNS servers (default: /etc/resolv.conf)")
 	fs.IntVar(&o.concurrency, "concurrency", 50, "parallel host resolutions")
 	fs.IntVar(&o.qps, "qps", 300, "maximum DNS queries per second")
-	fs.DurationVar(&o.sourceTimeout, "source-timeout", 5*time.Minute, "timeout per discovery source")
 	fs.DurationVar(&o.dnsTimeout, "dns-timeout", 3*time.Second, "timeout per DNS query attempt")
 	fs.StringVar(&o.sources, "sources", "", "comma separated sources to use (crtsh,certspotter,shodan-ct); default all")
-	fs.DurationVar(&o.maxTime, "max-time", 10*time.Minute, "overall scan time limit; results so far are kept")
 	fs.BoolVar(&o.noProbe, "no-probe", false, "do not send HTTP/TLS requests to discovered hosts")
 	fs.StringVar(&o.ports, "ports", "", "extra ports to probe besides 443 and 80, e.g. 8080,8443")
 	fs.IntVar(&o.probeConc, "probe-concurrency", 25, "hosts probed at once")
@@ -186,7 +182,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	// Flags give the initial settings; the start screen can change them.
-	initSet := tui.Settings{Enabled: map[string]bool{}, Probe: !o.noProbe, Ports: ports, MaxTime: o.maxTime,
+	initSet := tui.Settings{Enabled: map[string]bool{}, Probe: !o.noProbe, Ports: ports,
 		Mine: !o.noMine, Active: o.active, Wordlist: o.wordlist, Permute: !o.noPermute, Resolvers: o.activeRes}
 	if o.wordlist != "" {
 		if _, err := active.FromFile(o.wordlist); err != nil {
@@ -246,14 +242,45 @@ func run(args []string, stdout, stderr io.Writer) int {
 		seeds, _ := db.KnownNames(ctx, d.Name, 50_000)
 		return base, scans, seeds
 	}
-	save := func(c *report.Collector, activeRan bool) {
+	// record saves a scan to history while it runs: once at the start,
+	// every 20 seconds, and a final time from the returned function, so a
+	// crash or kill keeps everything up to the last save.
+	record := func(c *report.Collector, activeRan bool) (finish func()) {
 		if db == nil {
-			return
+			return func() {}
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if _, err := db.Save(ctx, c.Snapshot(), activeRan); err != nil {
-			fmt.Fprintln(stderr, "dnsrex: saving history:", err)
+		write := func(f func(ctx context.Context) error) bool {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if err := f(ctx); err != nil {
+				fmt.Fprintln(stderr, "dnsrex: saving history:", err)
+				return false
+			}
+			return true
+		}
+		var id int64
+		if !write(func(ctx context.Context) (err error) { id, err = db.Begin(ctx, c.Snapshot(), activeRan); return }) {
+			return func() {}
+		}
+		stop := make(chan struct{})
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			t := time.NewTicker(20 * time.Second)
+			defer t.Stop()
+			for {
+				select {
+				case <-t.C:
+					write(func(ctx context.Context) error { return db.Update(ctx, id, c.Snapshot(), false) })
+				case <-stop:
+					return
+				}
+			}
+		}()
+		return func() {
+			close(stop)
+			<-done
+			write(func(ctx context.Context) error { return db.Update(ctx, id, c.Snapshot(), true) })
 		}
 	}
 	diffOf := func(base *store.Baseline, c *report.Collector) store.Changes {
@@ -280,7 +307,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 			ASN:              cymru,
 			Concurrency:      o.concurrency,
 			ProbeConcurrency: o.probeConc,
-			SourceTimeout:    o.sourceTimeout,
 			Mine:             set.Mine,
 			Seeds:            seeds,
 		}
@@ -313,13 +339,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cfg
 	}
 	scan := func(ctx context.Context, d target.Domain, set tui.Settings, seeds []string, emit func(engine.Event)) engine.Summary {
-		sctx, cancel := context.WithTimeout(ctx, set.MaxTime)
-		defer cancel()
-		sum := engine.Run(sctx, newConfig(d, set, seeds), emit)
-		if sum.TimedOut {
-			emit(engine.LogEvent{Time: time.Now(), Level: engine.LevelWarn, Msg: fmt.Sprintf("scan time limit of %s reached; results so far are kept", set.MaxTime)})
-		}
-		return sum
+		return engine.Run(ctx, newConfig(d, set, seeds), emit)
 	}
 	writeReports := func(c *report.Collector) {
 		d := c.Snapshot()
@@ -349,6 +369,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		setLogSink(write)
 		base, _, seeds := history(*initial)
+		finish := record(collector, initSet.Active)
 		sum := scan(rootCtx, *initial, initSet, seeds, func(e engine.Event) {
 			collector.Emit(e)
 			// Hosts are written once, when final, to keep the stream small.
@@ -357,7 +378,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 			write(e)
 		})
-		save(collector, initSet.Active)
+		finish()
 		if base != nil {
 			ch := diffOf(base, collector)
 			encMu.Lock()
@@ -402,11 +423,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		scans[id] = r
 		mu.Unlock()
 		go func() {
+			finish := record(col, set.Active)
 			sum := scan(ctx, d, set, seeds, func(e engine.Event) {
 				col.Emit(e)
 				bridge.Emit(e)
 			})
-			save(col, set.Active) // before r.sum so quitting waits for it
+			finish() // before r.sum so quitting waits for the final save
 			r.sum <- sum
 		}()
 		return cancel
@@ -561,8 +583,6 @@ func printSummary(w io.Writer, d target.Domain, s engine.Summary) {
 	}
 	state := "finished"
 	switch {
-	case s.TimedOut:
-		state = "stopped at the time limit"
 	case s.Cancelled:
 		state = "stopped early"
 	}

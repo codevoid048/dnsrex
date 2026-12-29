@@ -79,11 +79,9 @@ func TestRunEndToEnd(t *testing.T) {
 			&fakeSource{name: "a", names: []string{"WWW.example.test", "api.example.test", "evil.org", "junk.dev.example.test", "gone.example.test"}},
 			&fakeSource{name: "b", names: []string{"www.example.test", "*.api.example.test"}},
 			&fakeSource{name: "broken", err: errors.New("http 502")},
-			&fakeSource{name: "slow", block: true},
 		},
-		Resolver:      res,
-		Concurrency:   4,
-		SourceTimeout: 300 * time.Millisecond,
+		Resolver:    res,
+		Concurrency: 4,
 	}
 	var c collector
 	sum := Run(context.Background(), cfg, c.emit)
@@ -112,7 +110,7 @@ func TestRunEndToEnd(t *testing.T) {
 	if ns := hosts["ns1.example.test"]; !slices.Contains(ns.Sources, SourceDNS) {
 		t.Errorf("ns1 sources = %v, want dns-records", ns.Sources)
 	}
-	if !slices.Contains(sum.SourcesFailed, "broken") || !slices.Contains(sum.SourcesFailed, "slow") {
+	if !slices.Contains(sum.SourcesFailed, "broken") {
 		t.Errorf("failed sources = %v", sum.SourcesFailed)
 	}
 	if !slices.Contains(sum.SourcesOK, "a") || len(sum.SourcesOK) != 2 {
@@ -156,4 +154,34 @@ func keys(m map[string]Host) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// TestStopMarksRunningSourcesStopped: there is no scan time limit, so a
+// source may run until the user stops the scan. It must then show as
+// stopped, not stay "running" forever.
+func TestStopMarksRunningSourcesStopped(t *testing.T) {
+	srv := dnstest.Start(t, dnstest.Zone{A: map[string][]string{"example.test": {"192.0.2.1"}}})
+	res, _ := resolve.New(resolve.Options{Servers: []string{srv.Addr}, Timeout: time.Second, QPS: 10000})
+	ctx, cancel := context.WithCancel(context.Background())
+	var c collector
+	done := make(chan Summary)
+	go func() {
+		done <- Run(ctx, Config{Domain: target.Domain{Name: "example.test", Registrable: "example.test"}, Resolver: res,
+			Sources: []source.Source{&fakeSource{name: "slow", block: true}, &fakeSource{name: "quick", names: []string{"www.example.test"}}}}, c.emit)
+	}()
+	time.Sleep(300 * time.Millisecond)
+	cancel()
+	sum := <-done
+	if !sum.Cancelled {
+		t.Error("summary should say cancelled")
+	}
+	last := map[string]SourceState{}
+	for _, e := range c.events {
+		if s, ok := e.(SourceEvent); ok {
+			last[s.Name] = s.State
+		}
+	}
+	if last["slow"] != SourceStopped || last["quick"] != SourceDone {
+		t.Errorf("final states = %v", last)
+	}
 }

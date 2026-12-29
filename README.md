@@ -53,7 +53,7 @@ dnsrex --active --active-resolvers 1.1.1.1,9.9.9.9 example.com
 
 ```
 $ dnsrex -h
-dnsrex 0.5.0: subdomain discovery and probing with a terminal UI
+dnsrex 0.6.0: subdomain discovery and probing with a terminal UI
 
 usage:
   dnsrex [flags]            start the TUI and enter a domain there
@@ -73,8 +73,6 @@ usage:
           timeout per DNS query attempt (default 3s)
   -json
           print NDJSON events instead of the TUI (default when not a terminal)
-  -max-time duration
-          overall scan time limit; results so far are kept (default 10m0s)
   -no-cache
           bypass the on-disk response cache
   -no-history
@@ -101,8 +99,6 @@ usage:
           maximum DNS queries per second (default 300)
   -resolvers string
           comma separated DNS servers (default: /etc/resolv.conf)
-  -source-timeout duration
-          timeout per discovery source (default 5m0s)
   -sources string
           comma separated sources to use (crtsh,certspotter,shodan-ct); default all
   -version
@@ -120,8 +116,7 @@ A domain argument is required when output is not a terminal. Exit codes:
 ## Terminal UI
 
 The start screen takes a domain and lets you change settings for the next
-scan: probing, extra ports, time limit, active discovery, wordlist and
-sources. Flags set the starting values. Recent scans are listed below;
+scan: probing, extra ports, active discovery, wordlist and sources. Flags set the starting values. Recent scans are listed below;
 `enter` or a click opens the saved result without scanning again.
 
 During a scan there are six views:
@@ -154,6 +149,11 @@ Flags in the host table: `N` new since the last scan, `D` dangling CNAME,
 `T` TLS problem, `I` internal IP in public DNS, `W` wildcard match, `*`
 covered by a wildcard certificate.
 
+Scans have no time limit: they run until every source and job is done,
+or until you stop them with `n` or `q`. Only single requests time out
+(DNS queries, HTTP probes, API calls), so one dead server cannot stall a
+scan.
+
 ## Active discovery
 
 Active discovery sends many DNS queries to the target's nameservers, so it
@@ -184,7 +184,9 @@ slow. dnsrex warns in the Log when it sees this; use `--active-resolvers`
 ## History
 
 Each scan is saved to `~/.local/share/dnsrex/history.db` (or
-`$XDG_DATA_HOME/dnsrex`), with the full report. The last 100 scans per
+`$XDG_DATA_HOME/dnsrex`), with the full report. Saving starts when the scan
+starts and repeats every 20 seconds, so a crash or a killed process keeps
+everything found up to the last save. The last 100 scans per
 domain are kept. Names seen before are checked again on every scan, so a
 host is reported as gone only when it stops answering. Partial scans are
 saved but never used as the baseline. Use `--no-history` to turn this off,

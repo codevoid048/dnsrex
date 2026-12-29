@@ -18,6 +18,7 @@ const (
 	SourceRunning SourceState = "running"
 	SourceDone    SourceState = "done"
 	SourceFailed  SourceState = "failed"
+	SourceStopped SourceState = "stopped" // the scan ended before it finished
 )
 
 // SourceEvent reports a source starting or finishing. Count is the number
@@ -93,7 +94,6 @@ type Summary struct {
 	SourcesFailed []string               `json:"sources_failed,omitempty"`
 	Duration      time.Duration          `json:"duration_ns"`
 	Cancelled     bool                   `json:"cancelled,omitempty"`
-	TimedOut      bool                   `json:"timed_out,omitempty"` // stopped by the scan time limit
 
 	ActiveTried    int `json:"active_tried,omitempty"`    // candidate names checked
 	ActiveOnly     int `json:"active_only,omitempty"`     // hosts found only by active discovery

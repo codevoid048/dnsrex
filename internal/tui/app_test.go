@@ -33,7 +33,6 @@ func defaults() Settings {
 		Sources: []string{"crtsh", "certspotter", "shodan-ct"},
 		Enabled: map[string]bool{"crtsh": true, "certspotter": true, "shodan-ct": true},
 		Probe:   true,
-		MaxTime: 10 * time.Minute,
 	}
 }
 
@@ -180,17 +179,6 @@ func TestSettingsEditing(t *testing.T) {
 		t.Fatalf("ports = %v editing %v err %q", a.set.Ports, a.editing, a.err)
 	}
 
-	keyName(a, "down") // time limit
-	keyName(a, "right")
-	keyName(a, "right")
-	if a.set.MaxTime != 30*time.Minute {
-		t.Fatalf("time = %s", a.set.MaxTime)
-	}
-	keyName(a, "left")
-	if a.set.MaxTime != 15*time.Minute {
-		t.Fatalf("time = %s", a.set.MaxTime)
-	}
-
 	for range 5 { // follow refs, active, wordlist, permutations, candidate DNS
 		keyName(a, "down")
 	}
@@ -211,7 +199,7 @@ func TestSettingsEditing(t *testing.T) {
 	typeText(a, "example.com")
 	keyName(a, "enter")
 	got := f.settings[0]
-	if got.Probe != true || !slices.Equal(got.Ports, []int{8080, 8443}) || got.MaxTime != 15*time.Minute ||
+	if got.Probe != true || !slices.Equal(got.Ports, []int{8080, 8443}) ||
 		!slices.Equal(got.EnabledSources(), []string{"shodan-ct"}) {
 		t.Fatalf("scan started with %+v", got)
 	}
@@ -256,14 +244,6 @@ func TestScanIDAndStartScreenSizes(t *testing.T) {
 			if w := ansi.StringWidth(l); w > sz[0] {
 				t.Errorf("%dx%d line %d width %d", sz[0], sz[1], i, w)
 			}
-		}
-	}
-}
-
-func TestShortDur(t *testing.T) {
-	for d, want := range map[time.Duration]string{time.Minute: "1m", 10 * time.Minute: "10m", time.Hour: "1h", 90 * time.Second: "1m30s", 45 * time.Second: "45s", 90 * time.Minute: "1h30m"} {
-		if got := shortDur(d); got != want {
-			t.Errorf("shortDur(%s) = %q want %q", d, got, want)
 		}
 	}
 }

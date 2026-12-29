@@ -87,6 +87,9 @@ func New(opt Options) *Client {
 	return &Client{
 		http: &http.Client{
 			Transport: tr,
+			// A ceiling per request, not per scan: large crt.sh answers can
+			// take minutes, but a stalled connection must not hang forever.
+			Timeout: 10 * time.Minute,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) >= 5 {
 					return errors.New("too many redirects")

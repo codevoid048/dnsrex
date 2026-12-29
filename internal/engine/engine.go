@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/codevoid048/dnsrex/internal/active"
@@ -45,7 +46,6 @@ type Config struct {
 	Prober           *probe.Prober // nil skips HTTP/TLS probing
 	Concurrency      int           // resolver workers, default 50
 	ProbeConcurrency int           // hosts probed at once, default 25
-	SourceTimeout    time.Duration // per source, default 5m
 	Mine             bool          // follow names referenced by records, certificates and responses
 	Seeds            []string      // names from earlier scans, re-checked every scan
 	Active           *ActiveConfig // nil: no active discovery
@@ -118,6 +118,43 @@ type probeDone struct {
 	res  *probe.Result
 }
 
+// trackSources wraps emit to remember the last state of every source and
+// active job. When a scan is stopped, jobs still running never send their
+// final event, so markStopped reports them as stopped instead of leaving
+// them shown as running.
+func trackSources(emit func(Event)) (func(Event), func()) {
+	var mu sync.Mutex
+	last := map[string]SourceEvent{}
+	var order []string
+	wrapped := func(e Event) {
+		if s, ok := e.(SourceEvent); ok {
+			mu.Lock()
+			if _, seen := last[s.Name]; !seen {
+				order = append(order, s.Name)
+			}
+			last[s.Name] = s
+			mu.Unlock()
+		}
+		emit(e)
+	}
+	markStopped := func() {
+		mu.Lock()
+		var stopped []SourceEvent
+		for _, n := range order {
+			if s := last[n]; s.State == SourceRunning {
+				s.State = SourceStopped
+				last[n] = s
+				stopped = append(stopped, s)
+			}
+		}
+		mu.Unlock()
+		for _, s := range stopped {
+			emit(s)
+		}
+	}
+	return wrapped, markStopped
+}
+
 // Run executes the scan, calling emit (which must be safe for concurrent
 // use) for every event. It returns when all work is done or ctx ends.
 func Run(ctx context.Context, cfg Config, emit func(Event)) Summary {
@@ -127,9 +164,7 @@ func Run(ctx context.Context, cfg Config, emit func(Event)) Summary {
 	if cfg.ProbeConcurrency <= 0 {
 		cfg.ProbeConcurrency = 25
 	}
-	if cfg.SourceTimeout <= 0 {
-		cfg.SourceTimeout = 5 * time.Minute
-	}
+	emit, markStopped := trackSources(emit)
 	start := time.Now()
 	root := cfg.Domain.Name
 	emit(LogEvent{Time: start, Level: LevelInfo, Msg: fmt.Sprintf("scan started for %s using resolvers %s", root, strings.Join(cfg.Resolver.Servers(), ", "))})
@@ -183,17 +218,15 @@ func Run(ctx context.Context, cfg Config, emit func(Event)) Summary {
 		producers++
 		emit(SourceEvent{Name: s.Name(), State: SourceRunning})
 		go func() {
-			sctx, cancel := context.WithTimeout(ctx, cfg.SourceTimeout)
-			defer cancel()
 			t := time.Now()
-			err := s.Run(sctx, root, func(f source.Finding) {
+			err := s.Run(ctx, root, func(f source.Finding) {
 				select {
 				case msgs <- msg{finding: &f}:
-				case <-sctx.Done():
+				case <-ctx.Done():
 				}
 			})
-			if err == nil && sctx.Err() != nil {
-				err = sctx.Err()
+			if err == nil && ctx.Err() != nil {
+				err = ctx.Err()
 			}
 			send(ctx, msgs, msg{done: &sourceDone{name: s.Name(), err: err, dur: time.Since(t)}})
 		}()
@@ -320,7 +353,7 @@ func Run(ctx context.Context, cfg Config, emit func(Event)) Summary {
 			a.probed(p)
 		case <-ctx.Done():
 			sum.Cancelled = true
-			sum.TimedOut = errors.Is(ctx.Err(), context.DeadlineExceeded)
+			markStopped()
 			return stop()
 		}
 	}

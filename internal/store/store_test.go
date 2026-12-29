@@ -200,3 +200,45 @@ func TestDiff(t *testing.T) {
 		t.Error("no baseline should mean no changes")
 	}
 }
+
+func TestSaveWhileScanning(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	d := doc("example.com", t0, false)
+	d.FinishedAt = time.Time{}
+	id, err := s.Begin(ctx, d, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Midway: two hosts so far. Not final, so not a baseline yet.
+	d.Hosts = []engine.Host{host("www.example.com", resolve.StatusResolved, "192.0.2.1"), host("api.example.com", resolve.StatusResolved, "192.0.2.2")}
+	if err := s.Update(ctx, id, d, false); err != nil {
+		t.Fatal(err)
+	}
+	scans, _ := s.Scans(ctx, "example.com", 10)
+	if len(scans) != 1 || scans[0].Hosts != 2 || !scans[0].FinishedAt.IsZero() || !strings.Contains(scans[0].Describe(), "running or interrupted") {
+		t.Fatalf("midway scan = %+v %q", scans, scans[0].Describe())
+	}
+	if full, err := s.Report(ctx, id); err != nil || len(full.Hosts) != 2 {
+		t.Errorf("midway report: %v", err)
+	}
+	if b, _ := s.Baseline(ctx, "example.com"); b != nil {
+		t.Error("a scan still running must not be the baseline")
+	}
+	// Final save of a complete scan.
+	d.Complete, d.FinishedAt = true, t0.Add(time.Hour)
+	d.Hosts = d.Hosts[:1]
+	if err := s.Update(ctx, id, d, true); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := s.Baseline(ctx, "example.com")
+	if b == nil || len(b.Hosts) != 1 || !b.Scan.FinishedAt.Equal(t0.Add(time.Hour)) {
+		t.Fatalf("baseline after final save = %+v", b)
+	}
+	var rows int
+	s.db.QueryRow(`SELECT COUNT(*) FROM hosts WHERE scan_id = ?`, id).Scan(&rows)
+	if rows != 1 {
+		t.Errorf("host rows = %d, old rows must be replaced", rows)
+	}
+}

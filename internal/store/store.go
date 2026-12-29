@@ -139,7 +139,7 @@ type ScanInfo struct {
 	ID         int64
 	Domain     string
 	StartedAt  time.Time
-	FinishedAt time.Time
+	FinishedAt time.Time // zero while running, or if the scan never finished
 	Complete   bool
 	Active     bool
 	Hosts      int
@@ -147,16 +147,45 @@ type ScanInfo struct {
 	Web        int
 }
 
-// Save stores a finished (or stopped) scan and prunes old scans of the
-// same domain. active records whether active discovery ran.
-func (s *Store) Save(ctx context.Context, doc report.Document, activeRan bool) (int64, error) {
+// Begin records a scan that has just started and returns its id. The
+// scan is saved again with Update while it runs, so a crash or kill keeps
+// everything up to the last update. Old scans of the domain are pruned.
+func (s *Store) Begin(ctx context.Context, doc report.Document, activeRan bool) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `INSERT INTO scans (domain, started_at, finished_at, complete, active, tool_version, hosts, live, web, report_gz)
+		VALUES (?, ?, 0, 0, ?, ?, 0, 0, 0, x'')`, doc.Domain, doc.StartedAt.Unix(), activeRan, doc.ToolVersion)
+	if err != nil {
+		return 0, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM scans WHERE domain = ? AND id NOT IN
+		(SELECT id FROM scans WHERE domain = ? ORDER BY started_at DESC, id DESC LIMIT ?)`, doc.Domain, doc.Domain, KeepScans); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return id, s.Update(ctx, id, doc, false)
+}
+
+// Update replaces the stored state of scan id with doc. final marks the
+// scan as ended: only then is its finish time set, and only a final,
+// complete scan can become the baseline for later scans.
+func (s *Store) Update(ctx context.Context, id int64, doc report.Document, final bool) error {
 	var gz bytes.Buffer
 	zw := gzip.NewWriter(&gz)
 	if err := json.NewEncoder(zw).Encode(doc); err != nil {
-		return 0, err
+		return err
 	}
 	if err := zw.Close(); err != nil {
-		return 0, err
+		return err
 	}
 	live, web := 0, 0
 	snaps := make([]HostSnap, 0, len(doc.Hosts))
@@ -170,42 +199,47 @@ func (s *Store) Save(ctx context.Context, doc report.Document, activeRan bool) (
 		}
 		snaps = append(snaps, sn)
 	}
-	finished := doc.FinishedAt
-	if finished.IsZero() {
-		finished = time.Now()
+	var finished int64
+	if final {
+		finished = time.Now().Unix()
+		if !doc.FinishedAt.IsZero() {
+			finished = doc.FinishedAt.Unix()
+		}
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO scans (domain, started_at, finished_at, complete, active, tool_version, hosts, live, web, report_gz)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		doc.Domain, doc.StartedAt.Unix(), finished.Unix(), doc.Complete, activeRan, doc.ToolVersion, len(snaps), live, web, gz.Bytes())
-	if err != nil {
-		return 0, err
+	if _, err := tx.ExecContext(ctx, `UPDATE scans SET finished_at = ?, complete = ?, hosts = ?, live = ?, web = ?, report_gz = ? WHERE id = ?`,
+		finished, final && doc.Complete, len(snaps), live, web, gz.Bytes(), id); err != nil {
+		return err
 	}
-	id, err := res.LastInsertId()
-	if err != nil {
-		return 0, err
+	if _, err := tx.ExecContext(ctx, `DELETE FROM hosts WHERE scan_id = ?`, id); err != nil {
+		return err
 	}
 	stmt, err := tx.PrepareContext(ctx, `INSERT INTO hosts (scan_id, name, snap) VALUES (?, ?, ?)`)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer stmt.Close()
 	for _, sn := range snaps {
 		b, _ := json.Marshal(sn)
 		if _, err := stmt.ExecContext(ctx, id, sn.Name, string(b)); err != nil {
-			return 0, err
+			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM scans WHERE domain = ? AND id NOT IN
-		(SELECT id FROM scans WHERE domain = ? ORDER BY started_at DESC, id DESC LIMIT ?)`, doc.Domain, doc.Domain, KeepScans); err != nil {
+	return tx.Commit()
+}
+
+// Save stores a scan in one go: Begin followed by a final Update.
+func (s *Store) Save(ctx context.Context, doc report.Document, activeRan bool) (int64, error) {
+	id, err := s.Begin(ctx, doc, activeRan)
+	if err != nil {
 		return 0, err
 	}
-	return id, tx.Commit()
+	return id, s.Update(ctx, id, doc, true)
 }
 
 // Baseline is what earlier scans knew about a domain: the last complete
@@ -373,14 +407,20 @@ func scanInfo(r scanner) (ScanInfo, error) {
 	var in ScanInfo
 	var started, finished int64
 	err := r.Scan(&in.ID, &in.Domain, &started, &finished, &in.Complete, &in.Active, &in.Hosts, &in.Live, &in.Web)
-	in.StartedAt, in.FinishedAt = time.Unix(started, 0), time.Unix(finished, 0)
+	in.StartedAt = time.Unix(started, 0)
+	if finished > 0 {
+		in.FinishedAt = time.Unix(finished, 0)
+	}
 	return in, err
 }
 
 // Describe is a one line summary for lists.
 func (in ScanInfo) Describe() string {
 	var tags []string
-	if !in.Complete {
+	switch {
+	case in.FinishedAt.IsZero():
+		tags = append(tags, "running or interrupted")
+	case !in.Complete:
 		tags = append(tags, "partial")
 	}
 	if in.Active {

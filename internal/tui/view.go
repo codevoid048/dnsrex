@@ -74,8 +74,6 @@ func (m *Model) header() string {
 		if m.summary != nil && m.summary.Cancelled {
 			state += st.warn.Render("  partial")
 		}
-	case m.summary != nil && m.summary.TimedOut:
-		state = st.warn.Render("time limit reached") + st.muted.Render(" after "+fmtDur(m.finished.Sub(m.started)))
 	case m.summary != nil && m.summary.Cancelled:
 		state = st.warn.Render("stopped") + st.muted.Render(" after "+fmtDur(m.finished.Sub(m.started)))
 	case m.summary != nil:
@@ -183,6 +181,7 @@ func (m *Model) stats() string {
 			ok++
 		case engine.SourceFailed:
 			failed++
+		case engine.SourceStopped:
 		default:
 			running++
 		}
@@ -510,6 +509,8 @@ func (m *Model) sourcesView() string {
 			icon, state, s = "✓", "done", st.ok
 		case engine.SourceFailed:
 			icon, state, s = "✗", "failed", st.bad
+		case engine.SourceStopped:
+			icon, state, s = "■", "stopped", st.warn
 		default:
 			icon, state, s = m.spin.View(), "running", st.info
 		}
@@ -849,6 +850,8 @@ func (m *Model) activeSection(inner int) string {
 			icon, s = "✓", st.ok
 		case engine.SourceFailed:
 			icon, s = "✗", st.bad
+		case engine.SourceStopped:
+			icon, s = "■", st.warn
 		default:
 			icon, s = m.spin.View(), st.info
 		}
