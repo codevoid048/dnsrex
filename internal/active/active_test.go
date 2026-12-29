@@ -222,3 +222,24 @@ func TestCheckAnswers(t *testing.T) {
 		t.Errorf("missing name on NXNAME zone = %v", a)
 	}
 }
+
+func TestSlowForMissing(t *testing.T) {
+	ctx := context.Background()
+	zone := dnstest.Zone{A: map[string][]string{"example.test": {"192.0.2.1"}}}
+	if SlowForMissing(ctx, resolver(t, dnstest.Start(t, zone).Addr), "example.test") {
+		t.Error("server that answers NXDOMAIN reported as slow")
+	}
+	zone.DropMissing = true
+	drop := dnstest.Start(t, zone)
+	r, err := resolve.New(resolve.Options{Servers: []string{drop.Addr}, Timeout: 200 * time.Millisecond, Attempts: 1, QPS: 10000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if !SlowForMissing(ctx, r, "example.test") {
+		t.Error("server that never answers for missing names not reported as slow")
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("probes should run at once, took %v", d)
+	}
+}

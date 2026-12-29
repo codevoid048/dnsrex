@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/miekg/dns"
 	"golang.org/x/sync/singleflight"
@@ -261,17 +262,26 @@ func ResolverLies(ctx context.Context, r *resolve.Resolver) (bool, string) {
 	return false, ""
 }
 
-// SlowForMissing reports whether r fails (times out or errors) on names
-// that do not exist under root. Some filtering and DNS-over-TLS resolvers
-// drop such queries; every brute force miss then costs a full timeout.
+// SlowForMissing reports whether r fails (times out or errors) on most
+// names that do not exist under root. Some setups, such as systemd-resolved
+// with DNS-over-TLS, never answer NXDOMAIN; nearly every brute force lookup
+// then fails after a full timeout. The probes run at once, so the check
+// costs at most one lookup's worth of retries.
 func SlowForMissing(ctx context.Context, r *resolve.Resolver, root string) bool {
-	failed := 0
-	for i := 0; i < 3; i++ {
-		if _, err := Exists(ctx, r, fmt.Sprintf("zz%016x.%s", rand.Uint64(), root)); err != nil && ctx.Err() == nil {
-			failed++
-		}
+	const probes = 5
+	var failed atomic.Int32
+	var wg sync.WaitGroup
+	for range probes {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := Exists(ctx, r, fmt.Sprintf("zz%016x.%s", rand.Uint64(), root)); err != nil {
+				failed.Add(1)
+			}
+		}()
 	}
-	return failed >= 2
+	wg.Wait()
+	return ctx.Err() == nil && failed.Load() > probes/2
 }
 
 // WildcardCache answers "does this parent have a wildcard?" for candidate

@@ -28,7 +28,10 @@ type Zone struct {
 	AXFR     bool   // allow zone transfers
 	Denial   string // "", "nsec", "compact", "compact-nxname" (Cloudflare style) or "nsec3"
 	LieNXDom string // if set, answer every NXDOMAIN with this A record
-	ENT      bool   // answer NOERROR (no data) for names that only have children (RFC 8020)
+	// DropMissing leaves queries for names that do not exist unanswered,
+	// like resolvers that time out instead of returning NXDOMAIN.
+	DropMissing bool
+	ENT         bool // answer NOERROR (no data) for names that only have children (RFC 8020)
 	// Flaky names answer SERVFAIL to their first n queries.
 	Flaky map[string]int
 }
@@ -115,6 +118,9 @@ func (s *Server) handle(w dns.ResponseWriter, req *dns.Msg) {
 			break // empty non-terminal: NOERROR, no answer
 		}
 		if !exists {
+			if s.zone.DropMissing {
+				return
+			}
 			if s.zone.LieNXDom != "" {
 				m.Answer = append(m.Answer, &dns.A{Hdr: hdr(name, dns.TypeA), A: net.ParseIP(s.zone.LieNXDom).To4()})
 				break

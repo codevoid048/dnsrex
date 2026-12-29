@@ -190,7 +190,7 @@ func runCandidates(ctx context.Context, r *resolve.Resolver, conc int, j candida
 			notes = append(notes, fmt.Sprintf("%d lookups failed", f))
 		}
 	case f*retryMaxShare > tried.Load():
-		notes = append(notes, fmt.Sprintf("%d lookups failed, too many to retry (resolver problem?)", f))
+		notes = append(notes, fmt.Sprintf("%d of %d lookups failed, too many to retry: the DNS server is timing out or refusing, try --active-resolvers", f, tried.Load()))
 	default:
 		before := hits.Load()
 		note.Store(fmt.Sprintf("retrying %d failed lookups", len(failedNames)))
@@ -258,6 +258,18 @@ func startActive(ctx context.Context, cfg Config, cw *active.WildcardCache, emit
 
 	emit(SourceEvent{Name: JobBrute, Active: true, State: SourceRunning, Total: ac.Words.Len(), Note: ac.Words.Name})
 	go func() {
+		// First, because the checks below also look up missing names and
+		// would each wait out their timeouts on such a resolver.
+		if active.SlowForMissing(ctx, ac.Resolver, root) {
+			servers := strings.Join(ac.Resolver.Servers(), ", ")
+			emit(LogEvent{Time: time.Now(), Level: LevelWarn, Msg: "DNS server " + servers + " does not answer for names that do not exist under " + root +
+				" (it times out instead of returning NXDOMAIN), so almost every wordlist lookup would fail. Brute force, recursion and permutations are off for this scan." +
+				" Pick other DNS servers for active discovery: \"active DNS\" on the start screen, or --active-resolvers 1.1.1.1,9.9.9.9." +
+				" systemd-resolved with DNSOverTLS=yes is one known cause."})
+			send(ctx, msgs, msg{blockActive: true, done: &sourceDone{name: JobBrute, active: true,
+				err: fmt.Errorf("%s times out on names that do not exist; brute force, recursion and permutations are off, use --active-resolvers (see Log)", servers)}})
+			return
+		}
 		if lies, name := active.ResolverLies(ctx, ac.Resolver); lies {
 			send(ctx, msgs, msg{blockActive: true, done: &sourceDone{name: JobBrute, active: true,
 				err: fmt.Errorf("resolver answers for names that cannot exist (%s); brute force and permutations are disabled, use --active-resolvers", name)}})
@@ -267,13 +279,7 @@ func startActive(ctx context.Context, cfg Config, cw *active.WildcardCache, emit
 			send(ctx, msgs, msg{done: &sourceDone{name: JobBrute, active: true, note: "skipped: *." + root + " is a wildcard"}})
 			return
 		}
-		slow := active.SlowForMissing(ctx, ac.Resolver, root)
-		if slow {
-			emit(LogEvent{Time: time.Now(), Level: LevelWarn, Msg: "candidate resolver " + strings.Join(ac.Resolver.Servers(), ", ") +
-				" times out on names that do not exist under " + root + "; brute force will be slow. Set public resolvers for candidates (start screen or --active-resolvers 1.1.1.1,9.9.9.9)"})
-			emit(SourceEvent{Name: JobBrute, Active: true, State: SourceRunning, Total: ac.Words.Len(), Note: "slow resolver: misses time out, see Log"})
-		}
-		nodes := !slow && !active.FakesNoData(ctx, ac.Resolver, root)
+		nodes := !active.FakesNoData(ctx, ac.Resolver, root)
 		runCandidates(ctx, ac.Resolver, ac.Concurrency, candidateJob{
 			name: JobBrute, source: SourceBrute, total: ac.Words.Len(), nodes: nodes,
 			each: func(yield func(string) bool) error {

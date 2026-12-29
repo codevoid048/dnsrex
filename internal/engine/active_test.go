@@ -168,6 +168,47 @@ func TestLyingResolverBlocksCandidates(t *testing.T) {
 	}
 }
 
+func TestSilentResolverBlocksCandidates(t *testing.T) {
+	zone := dnstest.Zone{Apex: "example.test", A: map[string][]string{"example.test": {"192.0.2.1"}, "a.example.test": {"192.0.2.2"}}}
+	main := dnstest.Start(t, zone)
+	zone.DropMissing = true
+	silent := dnstest.Start(t, zone)
+	res, _ := resolve.New(resolve.Options{Servers: []string{main.Addr}, Timeout: time.Second, QPS: 10000})
+	sres, _ := resolve.New(resolve.Options{Servers: []string{silent.Addr}, Timeout: 200 * time.Millisecond, Attempts: 1, QPS: 10000})
+	cfg := Config{
+		Domain:   target.Domain{Name: "example.test", Registrable: "example.test"},
+		Resolver: res,
+		Active: &ActiveConfig{Resolver: sres, Words: words(t, "a", "b", "c"), Permute: true,
+			Zone: active.ZoneOptions{Servers: []string{main.Addr}, Allow: func(ip netip.Addr) bool { return ip.IsLoopback() }, Timeout: time.Second}},
+	}
+	var c collector
+	sum := Run(context.Background(), cfg, c.emit)
+	if sum.ActiveTried != 0 {
+		t.Fatalf("candidate lookups ran through a resolver that drops misses: tried %d", sum.ActiveTried)
+	}
+	var brute SourceEvent
+	warned := false
+	for _, ev := range c.events {
+		switch e := ev.(type) {
+		case SourceEvent:
+			if e.Name == JobBrute && e.State == SourceFailed {
+				brute = e
+			}
+			if e.Name == JobRecursive || strings.HasPrefix(e.Name, JobPermute) {
+				t.Errorf("%s started after the resolver check failed", e.Name)
+			}
+		case LogEvent:
+			warned = warned || strings.Contains(e.Msg, "--active-resolvers")
+		}
+	}
+	if !strings.Contains(brute.Err, "--active-resolvers") {
+		t.Errorf("brute error should point to --active-resolvers, got %q", brute.Err)
+	}
+	if !warned {
+		t.Error("no Log entry explaining the skipped brute force")
+	}
+}
+
 func TestMining(t *testing.T) {
 	srv := dnstest.Start(t, dnstest.Zone{
 		A:     map[string][]string{"example.test": {"192.0.2.1"}, "www.example.test": {"192.0.2.2"}, "mail.example.test": {"192.0.2.3"}, "lb.example.test": {"192.0.2.4"}},

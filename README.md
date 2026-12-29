@@ -180,10 +180,12 @@ A candidate only shows up after the main resolvers confirm it and it is not
 explained by a wildcard. Failed lookups are retried once at lower
 concurrency.
 
-Some resolvers, including filtering or DNS-over-TLS ones, time out on names
-that do not exist instead of answering NXDOMAIN. That makes brute force very
-slow. dnsrex warns in the Log when it sees this; use `--active-resolvers`
-(or "active DNS" on the start screen) with public resolvers.
+Before brute force starts, dnsrex looks up a few random names under the
+target. Some setups, such as systemd-resolved with `DNSOverTLS=yes`, time out
+on names that do not exist instead of answering NXDOMAIN, which makes almost
+every wordlist lookup fail. When that happens brute force, recursion and
+permutations are skipped and the Log says why. Pick other DNS servers with
+`--active-resolvers 1.1.1.1,9.9.9.9` or "active DNS" on the start screen.
 
 ## History
 
