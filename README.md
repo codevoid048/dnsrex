@@ -29,7 +29,31 @@ Only scan domains you own or have permission to test.
 
 ## Install
 
-Runs on Linux, macOS and Windows. Requires Go 1.27 or later.
+Runs on Linux, macOS and Windows.
+
+### Download a binary
+
+Get the archive for your system from the
+[latest release](https://github.com/codevoid048/dnsrex/releases/latest),
+extract it, and put `dnsrex` (`dnsrex.exe` on Windows) in a folder on your
+PATH.
+
+```sh
+tar -xzf dnsrex_<version>_linux_amd64.tar.gz
+sudo install dnsrex /usr/local/bin/
+```
+
+- macOS blocks downloaded programs that are not signed by Apple. Clear the
+  flag once with `xattr -d com.apple.quarantine dnsrex`.
+- Windows: run `dnsrex.exe` from Windows Terminal. If SmartScreen warns
+  about an unknown publisher, choose "More info", then "Run anyway".
+- Check a download with `sha256sum --ignore-missing -c checksums.txt`, or
+  with `gh attestation verify <file> --repo codevoid048/dnsrex` to confirm
+  it was built by this repository's release workflow.
+
+### With Go
+
+Requires Go 1.27 or later.
 
 ```sh
 go install github.com/codevoid048/dnsrex/cmd/dnsrex@latest

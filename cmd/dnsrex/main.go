@@ -38,7 +38,8 @@ import (
 	"github.com/codevoid048/dnsrex/internal/tui"
 )
 
-const version = "0.6.0"
+// version is set by release builds (-ldflags "-X main.version=...").
+var version = "0.6.0"
 
 type options struct {
 	json         bool

@@ -1,0 +1,88 @@
+# Release builds. A pushed v* tag runs .github/workflows/release.yml, which
+# runs GoReleaser with this file. Test locally with:
+#   goreleaser release --snapshot --clean
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: dnsrex
+    main: ./cmd/dnsrex
+    binary: dnsrex
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: dnsrex
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: checksums.txt
+
+# Release notes come from the tag's section in CHANGELOG.md (see the
+# release workflow); the footer adds install steps to every release.
+changelog:
+  disable: true
+
+release:
+  footer: |
+    ## Install
+
+    Download the file for your system below, extract it, and put `dnsrex`
+    (`dnsrex.exe` on Windows) in a folder on your PATH.
+
+    | System | File |
+    |---|---|
+    | Linux, x86-64 | `dnsrex_{{ .Version }}_linux_amd64.tar.gz` |
+    | Linux, ARM64 | `dnsrex_{{ .Version }}_linux_arm64.tar.gz` |
+    | macOS, Apple silicon | `dnsrex_{{ .Version }}_darwin_arm64.tar.gz` |
+    | macOS, Intel | `dnsrex_{{ .Version }}_darwin_amd64.tar.gz` |
+    | Windows, x86-64 | `dnsrex_{{ .Version }}_windows_amd64.zip` |
+    | Windows, ARM64 | `dnsrex_{{ .Version }}_windows_arm64.zip` |
+
+    Linux and macOS:
+
+    ```sh
+    tar -xzf dnsrex_{{ .Version }}_linux_amd64.tar.gz
+    sudo install dnsrex /usr/local/bin/
+    ```
+
+    macOS blocks downloaded programs that are not signed by Apple. Clear the
+    flag once with `xattr -d com.apple.quarantine dnsrex`.
+
+    Windows: extract the zip and run `dnsrex.exe` from Windows Terminal. If
+    SmartScreen warns about an unknown publisher, choose "More info", then
+    "Run anyway".
+
+    With Go 1.27 or later:
+
+    ```sh
+    go install github.com/codevoid048/dnsrex/cmd/dnsrex@{{ .Tag }}
+    ```
+
+    ### Verify the download
+
+    ```sh
+    sha256sum --ignore-missing -c checksums.txt
+    gh attestation verify dnsrex_{{ .Version }}_linux_amd64.tar.gz --repo codevoid048/dnsrex
+    ```
+
+    The second command checks that the file was built by this repository's
+    release workflow from the tagged source.
