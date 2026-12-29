@@ -36,11 +36,9 @@ archives:
 checksum:
   name_template: checksums.txt
 
-# Release notes come from the tag's section in CHANGELOG.md (see the
-# release workflow); the footer adds install steps to every release.
-changelog:
-  disable: true
-
+# Release notes come from the tag's section in CHANGELOG.md, passed with
+# --release-notes by the release workflow; the footer adds install steps
+# to every release.
 release:
   footer: |
     ## Install
